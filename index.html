@@ -40,6 +40,7 @@ ul{list-style:none;margin:0;padding:0}
 .shop small{grid-column:1/-1;font-size:14px;color:var(--soft)}
 .loc{display:flex;gap:8px}.loc input{flex:1}#gps{flex:none;font-weight:700;background:var(--red);border-color:var(--red);color:var(--on)}#gps:disabled{opacity:.55}
 .gone,#unhide{border:0;background:none;color:var(--soft);text-decoration:underline;padding:0;margin-bottom:12px}#unhide{margin:12px 0 0}
+textarea{font:inherit;width:100%;border-radius:6px;border:1.5px solid var(--ink);background:var(--paper);color:var(--ink);padding:8px 10px;margin-top:8px}.panel .gone{display:block;text-align:left;margin:4px 0 0}.fix{border-left:3px solid var(--red);padding-left:12px;margin:4px 0 8px}
 #more{margin-top:14px;width:100%;font-weight:700}
 footer{padding-top:18px;padding-bottom:36px;font-size:14px}footer a{color:inherit}footer p{margin-bottom:6px}
 [hidden]{display:none!important}
@@ -79,6 +80,10 @@ const km=d=>d<.995?Math.max(10,Math.round(d*100)*10)+' 公尺':d.toFixed(1)+' �
 // 使用者回報沒開的店：只在這支手機隱藏
 const HK=KEY+'-hide';let hidden=new Set;try{hidden=new Set(JSON.parse(localStorage.getItem(HK))||[])}catch{}
 const saveHide=()=>{try{localStorage.setItem(HK,JSON.stringify([...hidden]))}catch{}};
+// 固定使用的 Claude 對話：只記在這支手機
+const CK=KEY+'-chat';let chat='';try{chat=(localStorage.getItem(CK)||'').match(/^[0-9a-f-]{36}$/)?.[0]||''}catch{}
+const setChat=v=>{chat=v;try{v?localStorage.setItem(CK,v):localStorage.removeItem(CK)}catch{}};
+function copyText(t){const e=document.createElement('textarea'),f=document.activeElement;e.value=t;e.readOnly=true;e.style.cssText='position:fixed;top:0;left:0;opacity:0;font-size:16px';document.body.append(e);e.focus({preventScroll:true});e.setSelectionRange(0,t.length);let y=false;try{y=document.execCommand('copy')}catch{}e.remove();f?.focus?.({preventScroll:true});return y}
 const inCat=k=>shops.filter(s=>s.t.includes(k));
 // ---- 完整地址：用公開店家的門牌座標推算位置，不必連外查詢 ----
 const DIST=[...new Set(Object.keys(ADDR).map(k=>k.slice(0,2)))],ROADS={};
@@ -138,11 +143,33 @@ function panel(s){
   file.type='file';file.accept='image/jpeg,image/png,image/webp';file.multiple=true;file.hidden=true;stop.hidden=true;[go,ph,stop].forEach(x=>x.type='button');out.setAttribute('role','status');
   map.href=gurl(s.n+' '+(s.a||centre));map.target='_blank';map.rel='noopener';
   if(WEB){
-    const a=el('a','gmap','請 Claude 從菜單挑'),tip=el('p','note','會開啟 Claude，問題已經打好，按送出就可以。有菜單照片的話，可以一起附上，會更準。');a.target='_blank';a.rel='noopener';
-    const copy=el('button','','問題沒帶過去？複製問題');copy.type='button';
-    const set=()=>{const v=Math.round(+inp.value),ok=v>=200&&v<=1500;if(ok){st.k=v;save()}const q=question(s,ok?v:st.k);a.href='https://claude.ai/new?q='+encodeURIComponent(q);tip.textContent=ok?'會開啟 Claude，問題已經打好，按送出就可以。有菜單照片的話，可以一起附上，會更準。':'請輸入 200 到 1500 之間的數字。';a.hidden=copy.hidden=!ok;return q};
-    inp.oninput=set;set();copy.onclick=()=>navigator.clipboard.writeText(set()).then(()=>{copy.textContent='已複製，到 Claude 貼上'},()=>{copy.textContent='這裡不能複製'});
-    map.href=gurl(s.n+' '+(s.a||centre));map.target='_blank';map.rel='noopener';act.append(a,copy);box.append(lab,act,tip,map);return box;
+    // 有設定固定對話：先複製問題再打開那個對話；沒有設定：開新對話並帶入問題
+    const a=el('a','gmap'),tip=el('p','note'),copy=el('button'),txt=el('textarea'),sw=el('button','gone'),off=el('button','gone','不用固定對話，每次開新的'),set=el('div','fix'),l2=el('label','','固定對話的網址'),url=el('input'),how=el('p','note');
+    a.target='_blank';a.rel='noopener';[copy,sw,off].forEach(b=>b.type='button');tip.setAttribute('role','status');how.setAttribute('role','status');
+    txt.readOnly=true;txt.rows=6;txt.hidden=true;txt.setAttribute('aria-label','要問 Claude 的問題');
+    url.type='text';url.inputMode='url';url.autocomplete='off';url.placeholder='https://claude.ai/chat/…';l2.append(url);set.append(l2,how);set.hidden=true;
+    const HOW='用瀏覽器打開你想固定使用的 Claude 對話，複製上面的網址，貼到這裡。只會記在這支手機。';
+    const kc=()=>{const v=Math.round(+inp.value);return v>=200&&v<=1500?v:0};
+    const q=()=>(chat?'換一家店，前面問過的不用參考。\n':'')+question(s,kc()||st.k);
+    const paint=()=>{
+      const ok=kc();if(ok){st.k=ok;save()}
+      a.textContent=chat?'複製問題，打開固定對話':'請 Claude 從菜單挑';a.href=chat?'https://claude.ai/chat/'+chat:'https://claude.ai/new?q='+encodeURIComponent(q());
+      tip.textContent=!ok?'請輸入 200 到 1500 之間的數字。':chat?'問題會自動複製，打開對話後貼上、送出。有菜單照片可以一起附上，會更準。':'會開一個新對話，問題已經打好，按送出就可以。有菜單照片可以一起附上，會更準。';
+      copy.textContent=chat?'只複製問題':'問題沒帶過去？複製問題';a.hidden=copy.hidden=!ok;txt.hidden=true;
+      sw.textContent=chat?'換成另一個對話':'不想每次都新增對話？改用固定的對話';off.hidden=!chat;sw.setAttribute('aria-expanded',String(!set.hidden));
+    };
+    const put=async()=>{const t=q();if(copyText(t))return true;try{await navigator.clipboard.writeText(t);return true}catch{return false}};
+    const fail=()=>{txt.value=q();txt.hidden=false;txt.focus();txt.select();tip.textContent='這裡不能自動複製，請長按下面的文字自己複製。'};
+    a.onclick=e=>{if(!chat)return;if(copyText(q()))tip.textContent='問題已複製，到對話裡貼上、送出就可以。';else{e.preventDefault();put().then(y=>{if(y)tip.textContent='問題已複製，請再按一次打開對話。';else fail()})}};
+    copy.onclick=()=>put().then(y=>{if(y)copy.textContent='已複製，到 Claude 貼上';else fail()});
+    sw.onclick=()=>{set.hidden=!set.hidden;url.value='';how.textContent=HOW;paint();if(!set.hidden)url.focus()};
+    off.onclick=()=>{setChat('');set.hidden=true;paint();sw.focus()};
+    url.oninput=()=>{
+      const v=url.value.trim(),m=v.match(/claude\.ai\/chat\/([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})/i);
+      if(m){setChat(m[1].toLowerCase());set.hidden=true;paint();tip.textContent='已設定好，之後都會打開這個對話。';a.focus()}
+      else how.textContent=!v?HOW:/claude\.ai\/share\//.test(v)?'這是分享連結，不能用來接著聊。請改貼 claude.ai/chat/ 開頭的網址。':'這不是對話的網址，應該是 claude.ai/chat/ 後面接一長串英文和數字。';
+    };
+    inp.oninput=paint;paint();act.append(a,copy);box.append(lab,act,tip,txt,sw,set,off,map);return box;
   }
   const kcal=()=>{const v=Math.round(+inp.value);if(v>=200&&v<=1500){st.k=v;save();return v}out.replaceChildren(el('p','st','請輸入 200 到 1500 之間的數字。'));inp.focus();return 0};
   const run=async imgs=>{
