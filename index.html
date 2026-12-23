@@ -155,7 +155,7 @@ function panel(s){
       const ok=kc();if(ok){st.k=ok;save()}
       a.textContent=chat?'複製問題，打開固定對話':'請 Claude 從菜單挑';a.href=chat?'https://claude.ai/chat/'+chat:'https://claude.ai/new?q='+encodeURIComponent(q());
       tip.textContent=!ok?'請輸入 200 到 1500 之間的數字。':chat?'問題會自動複製，打開對話後貼上、送出。有菜單照片可以一起附上，會更準。':'會開一個新對話，問題已經打好，按送出就可以。有菜單照片可以一起附上，會更準。';
-      copy.textContent=chat?'只複製問題':'問題沒帶過去？複製問題';a.hidden=copy.hidden=!ok;txt.hidden=true;
+      copy.textContent='複製問題';a.hidden=copy.hidden=!ok;txt.hidden=true;
       sw.textContent=chat?'換成另一個對話':'不想每次都新增對話？改用固定的對話';off.hidden=!chat;sw.setAttribute('aria-expanded',String(!set.hidden));
     };
     const put=async()=>{const t=q();if(copyText(t))return true;try{await navigator.clipboard.writeText(t);return true}catch{return false}};
