@@ -161,7 +161,7 @@ function panel(s){
     const put=async()=>{const t=q();if(copyText(t))return true;try{await navigator.clipboard.writeText(t);return true}catch{return false}};
     const fail=()=>{txt.value=q();txt.hidden=false;txt.focus();txt.select();tip.textContent='這裡不能自動複製，請長按下面的文字自己複製。'};
     a.onclick=e=>{if(!chat)return;if(copyText(q()))tip.textContent='問題已複製，到對話裡貼上、送出就可以。';else{e.preventDefault();put().then(y=>{if(y)tip.textContent='問題已複製，請再按一次打開對話。';else fail()})}};
-    copy.onclick=()=>put().then(y=>{if(y)copy.textContent='已複製，到 Claude 貼上';else fail()});
+    copy.onclick=()=>put().then(y=>{if(y)copy.textContent='已複製，到你的AI上貼上問題';else fail()});
     sw.onclick=()=>{set.hidden=!set.hidden;url.value='';how.textContent=HOW;paint();if(!set.hidden)url.focus()};
     off.onclick=()=>{setChat('');set.hidden=true;paint();sw.focus()};
     url.oninput=()=>{
